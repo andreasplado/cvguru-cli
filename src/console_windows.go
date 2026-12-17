@@ -18,3 +18,11 @@ func init() {
 func hideWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 }
+
+/* cvguruw.exe (GUI build) has no console */
+func isGUI() bool {
+	r, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetConsoleWindow").Call()
+	return r == 0
+}
+
+func detach(c *exec.Cmd) {}

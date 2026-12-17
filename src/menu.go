@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -105,6 +106,9 @@ func runMenu(c *client) {
 			{"3", "Results — what the agent did"},
 			{"4", "Run the agent now"},
 			{"5", "Watch live (desktop notifications)"},
+			{"c", "CV from this computer: upload or keep in sync"},
+			{"b", "Background helper (notifications when this window is closed)"},
+			{"e", "Export to Excel and calendar"},
 		}
 		if s != nil {
 			items = append(items, struct{ key, label string }{"6", map[bool]string{true: "Pause the agent", false: "Resume the agent"}[active]})
@@ -148,6 +152,50 @@ func runMenu(c *client) {
 				show(cmdToggle(c, !active))
 				pause()
 			}
+		case "c", "C":
+			clearScreen()
+			show(cmdCVs(c, nil))
+			fmt.Println()
+			if c.cfg.CVSync != "" {
+				fmt.Println("  Syncing now: " + c.cfg.CVSync)
+			}
+			fmt.Println("  Drag your CV file (PDF or Word) into this window, or type its path.")
+			fmt.Println("  It is uploaded now, and every new saved version is uploaded automatically.")
+			p := strings.Trim(strings.TrimSpace(prompt("\n  File (Enter = back, - = stop syncing): ")), `"'`)
+			switch p {
+			case "":
+			case "-":
+				show(cmdCV(c, []string{"sync", "--off"}))
+				pause()
+			default:
+				if err := uploadAndUse(c, p, "", true, true); err != nil {
+					show(err)
+				} else if abs, err := filepath.Abs(p); err == nil {
+					c.cfg.CVSync = abs
+					saveConfig(c.cfg)
+					fmt.Println("  Kept in sync from now on" + map[bool]string{true: ".", false: " — turn on the background helper (b) so it works with this window closed."}[helperRunning()])
+				}
+				pause()
+			}
+		case "b", "B":
+			clearScreen()
+			printHelperStatus(c)
+			fmt.Println()
+			if helperRunning() {
+				if isYes(prompt("  Turn the background helper off? [y/N] ")) {
+					show(helperUninstall())
+				}
+			} else if a := prompt("  Turn it on (starts at every login)? [Y/n] "); a == "" || isYes(a) {
+				show(helperInstall(c))
+			}
+			pause()
+		case "e", "E":
+			clearScreen()
+			show(cmdExport(c, []string{"--auto"}))
+			if c.cfg.ExportDir != "" {
+				openURL(c.cfg.ExportDir)
+			}
+			pause()
 		case "7":
 			openURL(c.cfg.URL)
 		case "9":

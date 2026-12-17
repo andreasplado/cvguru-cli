@@ -22,12 +22,11 @@ case ":$PATH:" in
      export PATH="$dest:$PATH" ;;
 esac
 printf "\n  CVGuru Agent installed: %s/cvguru\n\n" "$dest"
-printf "  Check for new results every 15 minutes with a desktop notification? [y/N] "
-read a </dev/tty || a=n
+printf "  Start the background helper at login (notifications, CV sync)? [Y/n] "
+read a </dev/tty || a=y
 case "$a" in
-  y|Y|yes|j|jah)
-    ( crontab -l 2>/dev/null | grep -v 'cvguru watch'; echo "*/15 * * * * $dest/cvguru watch --once --notify >/dev/null 2>&1" ) | crontab -
-    echo "  Done (crontab)." ;;
+  n|N|no|ei) ;;
+  *) "$dest/cvguru" helper --install ;;
 esac
 printf "\n  Opening CVGuru Agent…\n"
 exec "$dest/cvguru" </dev/tty

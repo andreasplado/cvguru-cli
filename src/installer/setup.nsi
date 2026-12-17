@@ -5,7 +5,7 @@ RequestExecutionLevel user
 ManifestDPIAware true
 
 !define APP      "CVGuru Agent"
-!define VERSION  "1.2.0"
+!define VERSION  "1.3.0"
 !define UNKEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\CVGuruAgent"
 !define TASK     "CVGuru Agent"
 
@@ -14,7 +14,7 @@ OutFile "..\dist\CVGuru-Agent-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\CVGuru"
 InstallDirRegKey HKCU "${UNKEY}" "InstallLocation"
 BrandingText "cvguru.ee"
-VIProductVersion "1.2.0.0"
+VIProductVersion "1.3.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APP}"
 VIAddVersionKey /LANG=1033 "FileDescription" "${APP} Setup"
 VIAddVersionKey /LANG=1033 "CompanyName" "CVGuru"
@@ -76,14 +76,14 @@ LangString t_sec_core      ${LANG_ENGLISH}  "CVGuru Agent (required)"
 LangString t_sec_core      ${LANG_ESTONIAN} "CVGuru Agent (kohustuslik)"
 LangString t_sec_desk      ${LANG_ENGLISH}  "Desktop shortcut"
 LangString t_sec_desk      ${LANG_ESTONIAN} "Otsetee töölauale"
-LangString t_sec_notify    ${LANG_ENGLISH}  "Notify me about new results"
-LangString t_sec_notify    ${LANG_ESTONIAN} "Teavita mind uutest tulemustest"
+LangString t_sec_notify    ${LANG_ENGLISH}  "Background helper (notifications, CV sync)"
+LangString t_sec_notify    ${LANG_ESTONIAN} "Taustaabiline (teated, CV sünkroon)"
 LangString t_d_core        ${LANG_ENGLISH}  "The program, Start menu shortcuts and the 'cvguru' command for terminals."
 LangString t_d_core        ${LANG_ESTONIAN} "Programm, Start-menüü otseteed ja käsk 'cvguru' terminali jaoks."
 LangString t_d_desk        ${LANG_ENGLISH}  "Put a CVGuru Agent icon on the desktop."
 LangString t_d_desk        ${LANG_ESTONIAN} "Lisa CVGuru Agendi ikoon töölauale."
-LangString t_d_notify      ${LANG_ENGLISH}  "Every 15 minutes, quietly check for new applications, matches and candidates and show a Windows notification."
-LangString t_d_notify      ${LANG_ESTONIAN} "Kontrolli iga 15 minuti järel vaikselt uusi kandideerimisi, sobivusi ja kandidaate ning näita Windowsi teadet."
+LangString t_d_notify      ${LANG_ENGLISH}  "Starts with Windows: notifications for agent results, new messages and application status changes, keeps your CV file in sync. No windows, no admin rights."
+LangString t_d_notify      ${LANG_ESTONIAN} "Käivitub koos Windowsiga: teated agendi tulemustest, uutest sõnumitest ja kandideerimiste muutustest, hoiab CV faili sünkroonis. Ilma akende ja administraatori õigusteta."
 LangString t_sc_cli        ${LANG_ENGLISH}  "CVGuru Agent (command line)"
 LangString t_sc_cli        ${LANG_ESTONIAN} "CVGuru Agent (käsurida)"
 
@@ -136,8 +136,12 @@ Section "$(t_sec_desk)" SecDesk
 SectionEnd
 
 Section "$(t_sec_notify)" SecNotify
-  nsExec::Exec `schtasks /create /f /sc minute /mo 15 /tn "${TASK}" /tr "\"$INSTDIR\cvguruw.exe\" watch --once --notify"`
+  ; background helper: starts at every login, waits quietly until the user signs in
+  nsExec::Exec `schtasks /delete /f /tn "${TASK}"`
   Pop $0
+  nsExec::Exec `schtasks /create /f /sc onlogon /rl limited /tn "${TASK} helper" /tr "\"$INSTDIR\cvguruw.exe\" helper"`
+  Pop $0
+  Exec '"$INSTDIR\cvguruw.exe" helper'
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -156,6 +160,8 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+  nsExec::Exec `schtasks /delete /f /tn "${TASK} helper"`
+  Pop $0
   nsExec::Exec `schtasks /delete /f /tn "${TASK}"`
   Pop $0
   nsExec::Exec 'taskkill /f /im cvguruw.exe'

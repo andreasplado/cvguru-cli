@@ -19,6 +19,17 @@ Double-click (or run `cvguru` with no command) for a simple numbered menu.
     cvguru log --why             # what it did and why
     cvguru watch --notify        # live, with desktop notifications
 
+## Only in the app (a browser tab cannot do this)
+    cvguru cv sync "C:\Users\me\Documents\My CV.docx"
+        # every time you save the file, the new version is uploaded and the agent uses it
+    cvguru cv upload cv.pdf          # upload from this computer, agent switches to it
+    cvguru helper --install          # background helper, starts at login:
+        # desktop notifications (agent results, new messages, application viewed /
+        # offer / rejected), CV sync, auto export. Windows: click a notification to open the job.
+    cvguru export --auto             # Documents/CVGuru: applications.csv, agent-results.csv
+        # (Excel) and cvguru-deadlines.ics (Outlook/Google/Apple calendar, 1-day reminder)
+    cvguru helper --status | --uninstall
+
 ## One-liners
     cvguru set --cat it,+logistika --kw "java, backend" --loc Tallinn,Tartu --salary 2500
     cvguru set --remote yes --auto yes --yes          # auto-apply (needs consent once)
@@ -36,11 +47,7 @@ Without a browser at all: `cvguru login --password`.
 Server files: upload server/agent/cli-login.html and server/agent/icon.svg to the
 /agent/ folder on cvguru.ee, and server/agent_api.php next to api.php.
 
-## Background checks without a window
-Linux/macOS cron (every 10 min):
-    */10 * * * * /usr/local/bin/cvguru watch --once --notify
-Windows Task Scheduler:
-    schtasks /create /sc minute /mo 10 /tn CVGuruAgent /tr "C:\tools\cvguru.exe watch --once --notify"
+## Hooks
 Hook any script on new results (entry JSON on stdin):
     cvguru watch --exec "python notify_telegram.py"
 

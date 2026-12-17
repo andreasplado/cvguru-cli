@@ -25,16 +25,18 @@ import (
 	"time"
 )
 
-var version = "1.2.0"
+var version = "1.3.0"
 
 const defaultURL = "https://cvguru.ee"
 
 /* ── config ─────────────────────────────────────────────────────────── */
 
 type config struct {
-	URL   string `json:"url,omitempty"`
-	Token string `json:"token,omitempty"`
-	Lang  string `json:"lang,omitempty"`
+	URL       string `json:"url,omitempty"`
+	Token     string `json:"token,omitempty"`
+	Lang      string `json:"lang,omitempty"`
+	CVSync    string `json:"cv_sync,omitempty"`
+	ExportDir string `json:"export_dir,omitempty"`
 }
 
 func configPath() string {
@@ -87,6 +89,7 @@ func saveConfig(c config) error {
 type client struct {
 	cfg  config
 	http *http.Client
+	csrf string
 }
 
 type resp map[string]any
@@ -439,6 +442,14 @@ func cmdStatus(c *client, args []string) error {
 	}
 	fmt.Fprintf(w, "Activity\t%s\n", orDash(strings.Join(parts, ", ")))
 	fmt.Fprintf(w, "New since last look\t%d\n", num(st["unseen"]))
+	helper := "not running (cvguru helper --install)"
+	if helperRunning() {
+		helper = "running"
+	}
+	fmt.Fprintf(w, "Background helper\t%s\n", helper)
+	if c.cfg.CVSync != "" {
+		fmt.Fprintf(w, "CV sync\t%s\n", c.cfg.CVSync)
+	}
 	w.Flush()
 	return nil
 }
@@ -1183,6 +1194,17 @@ Agent
   run                        run the agent right now
   reset                      delete the agent and its settings
 
+Only in this app (a browser tab cannot do these)
+  cv sync <file.pdf|.docx>   keep a CV file on this computer in sync: every time you save it,
+                             the new version is uploaded and the agent applies with it
+  cv upload <file>           upload a CV from this computer and let the agent use it
+  helper --install           background helper that starts when you log in: desktop
+                             notifications for agent results, new messages and application
+                             status changes (offer, interview, viewed …), CV sync, auto export
+  helper --status | --uninstall | --once
+  export [--dir D] [--auto]  applications + agent results to Excel (.csv) and application
+                             deadlines to your calendar (.ics), optionally kept up to date
+
 Results
   log [-n 20] [--new] [--why] [--keep]   what the agent did (marks entries as seen)
   watch [--every 2m] [--notify] [--exec CMD] [--once]
@@ -1200,6 +1222,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not signed in.
 `
 
 func main() {
+	if v := os.Getenv("CVGURU_HELPER_WAIT"); v != "" { /* tests */
+		if d, err := time.ParseDuration(v); err == nil {
+			helperWait = d
+		}
+	}
 	c := &client{cfg: loadConfig(), http: &http.Client{Timeout: 120 * time.Second}}
 	if len(os.Args) < 2 {
 		/* double-clicked or run without a command: friendly menu */
@@ -1237,6 +1264,12 @@ func main() {
 		err = cmdLocations(c, args)
 	case "cvs":
 		err = cmdCVs(c, args)
+	case "cv":
+		err = cmdCV(c, args)
+	case "export":
+		err = cmdExport(c, args)
+	case "helper", "daemon":
+		err = cmdHelper(c, args)
 	case "jobs":
 		err = cmdJobs(c, args)
 	case "config":
